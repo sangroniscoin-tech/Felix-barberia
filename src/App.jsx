@@ -17,7 +17,7 @@ import { corteDeMediodia, grupoDeEspera, esperaVigente } from "../shared/franja-
 // copia de tu web" sin gastar un viaje; el servidor lo vuelve a mirar, porque
 // esto de aquí es una comodidad y se puede saltar.
 import { motivoCopiaInvalida } from "../shared/formato-copia.js";
-import { esNavidad, PORTADA_NAVIDAD, PORTADA_NAVIDAD_ANCHO_MAX, BOTON_RESERVAR_NAVIDAD, PORTADA_NAVIDAD_PROPORCION, useBotonesTransparentes } from "./Navidad.jsx";
+import { esNavidad, PORTADA_NAVIDAD, PORTADA_NAVIDAD_ANCHO_MAX, BOTON_RESERVAR_NAVIDAD, PORTADA_NAVIDAD_PROPORCION, useBotonesTransparentes, Copos } from "./Navidad.jsx";
 
 const BARBER_WHATSAPP = "34610975733"; // +34 610 97 57 33, sin espacios ni símbolos
 const SHOP_ADDRESS = "Calle Cereros 22, 50003 Zaragoza, España";
@@ -1538,6 +1538,7 @@ function Inicio({ services, onReservar, schedule, onContacto, loaded, loadFailed
                 <div style={{ position: "absolute", top: 8, left: 8, width: 30, height: 30, borderRadius: "50%", background: "rgba(11,11,10,0.7)", border: `1px solid ${GOLD}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <Scissors size={13} color={GOLD} />
                 </div>
+                {navidad && <Copos />}
               </div>
               <div style={{ padding: 12 }}>
                 <div style={{ fontWeight: 700, fontSize: 12.5, textTransform: "uppercase", marginBottom: 6, color: BONE }}>{s.name}</div>

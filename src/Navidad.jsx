@@ -52,3 +52,25 @@ export function useBotonesTransparentes(activo) {
   }, [activo]);
   return activo && arriba;
 }
+
+// Copos de nieve finos sobre la foto de cada servicio (lo pidió Félix el
+// 1 de diciembre, después de elegir su imagen de portada).
+export function Copos() {
+  const copo = (x, y, s, o) => (
+    <g transform={`translate(${x} ${y}) scale(${s})`} opacity={o}>
+      {[0, 60, 120].map((a) => (
+        <g key={a} transform={`rotate(${a})`}>
+          <line x1="0" y1="-10" x2="0" y2="10" />
+          <path d="M-3 -7 L0 -4 L3 -7 M-3 7 L0 4 L3 7" />
+        </g>
+      ))}
+    </g>
+  );
+  return (
+    <svg aria-hidden="true" viewBox="0 0 60 80" style={{ position: "absolute", top: 4, right: 4, width: 48, height: 64, pointerEvents: "none", filter: "drop-shadow(0 0 2px rgba(0,0,0,0.6))" }} fill="none" stroke="#F3E6CC" strokeWidth="1.1" strokeLinecap="round">
+      {copo(36, 16, 1, 0.8)}
+      {copo(18, 46, 0.6, 0.6)}
+      {copo(44, 60, 0.45, 0.5)}
+    </svg>
+  );
+}
