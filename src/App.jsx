@@ -17,7 +17,7 @@ import { corteDeMediodia, grupoDeEspera, esperaVigente } from "../shared/franja-
 // copia de tu web" sin gastar un viaje; el servidor lo vuelve a mirar, porque
 // esto de aquí es una comodidad y se puede saltar.
 import { motivoCopiaInvalida } from "../shared/formato-copia.js";
-import { esNavidad, GuirnaldaArriba, GuirnaldaAbajo, Arbol, Gorro, SeparadorArbolito, LazoBoton, SeparadorTijeras, Copos } from "./Navidad.jsx";
+import { esNavidad, PORTADA_NAVIDAD, LOGO_NAVIDAD, Gorro, SeparadorArbolito, LazoBoton, SeparadorTijeras, Copos } from "./Navidad.jsx";
 
 const BARBER_WHATSAPP = "34610975733"; // +34 610 97 57 33, sin espacios ni símbolos
 const SHOP_ADDRESS = "Calle Cereros 22, 50003 Zaragoza, España";
@@ -1467,25 +1467,30 @@ function Inicio({ services, onReservar, schedule, onContacto, loaded, loadFailed
   const fotos = useMemo(() => repartirFotos(services), [services]);
   const navidad = esNavidad();
   return (
-    <div>
+    <div style={navidad ? { background: "radial-gradient(ellipse at 50% 420px, rgba(201,162,39,0.10), transparent 55%), linear-gradient(180deg, #140B06, #0D0806)" } : undefined}>
       <div style={{ position: "relative", padding: "78px 20px 40px", textAlign: "center", overflow: "hidden", minHeight: 420 }}>
-        <img src={HERO_PHOTO} alt="Félix Barbería" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
-        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(11,11,10,0.62) 0%, rgba(11,11,10,0.80) 55%, #0B0B0A 100%)" }} />
-        <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 50% 15%, rgba(201,162,39,0.18), transparent 60%)" }} />
-        {navidad && <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 50% 40%, rgba(255,170,70,0.10), rgba(60,20,5,0.25) 75%)" }} />}
-        {navidad && <Arbol />}
-        {navidad && <GuirnaldaArriba />}
-        {navidad && <GuirnaldaAbajo />}
+        {navidad ? (
+          <>
+            <img src={PORTADA_NAVIDAD} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "center top" }} />
+            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, transparent 88%, #140B06 100%)" }} />
+          </>
+        ) : (
+          <>
+            <img src={HERO_PHOTO} alt="Félix Barbería" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(11,11,10,0.62) 0%, rgba(11,11,10,0.80) 55%, #0B0B0A 100%)" }} />
+            <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 50% 15%, rgba(201,162,39,0.18), transparent 60%)" }} />
+          </>
+        )}
         <div style={{ position: "relative" }} className="fade-in">
           {navidad ? (
             <div style={{ position: "relative", width: 220, margin: "0 auto 22px" }}>
-              <img src={LOGO_B64} alt="Félix Barbería" style={{ width: 220, height: "auto", objectFit: "contain", display: "block", filter: "sepia(1) saturate(2.4) hue-rotate(-6deg) brightness(0.96) drop-shadow(0 2px 8px rgba(0,0,0,0.6))" }} />
+              <img src={LOGO_NAVIDAD} alt="Félix Barbería" style={{ width: 220, height: "auto", objectFit: "contain", display: "block", filter: "drop-shadow(0 2px 8px rgba(0,0,0,0.6))" }} />
               <Gorro />
             </div>
           ) : (
           <img src={LOGO_B64} alt="Félix Barbería" style={{ width: 220, height: "auto", objectFit: "contain", margin: "0 auto 22px", display: "block" }} />
           )}
-          <h1 className="display" style={{ fontSize: 30, fontWeight: 700, margin: "0 0 6px", textShadow: "0 2px 12px rgba(0,0,0,0.6)" }}>Reserva tu cita</h1>
+          <h1 className="display" style={navidad ? { fontSize: 34, fontWeight: 500, color: "#F5EBD6", margin: "0 0 6px", textShadow: "0 2px 12px rgba(0,0,0,0.7)" } : { fontSize: 30, fontWeight: 700, margin: "0 0 6px", textShadow: "0 2px 12px rgba(0,0,0,0.6)" }}>Reserva tu cita</h1>
           {navidad && <SeparadorArbolito />}
           <p className={navidad ? "display" : undefined} style={navidad ? { color: GOLD_LIGHT, fontSize: 16, marginBottom: 22, textShadow: "0 2px 8px rgba(0,0,0,0.7)" } : { color: GOLD, fontWeight: 600, fontSize: 14, marginBottom: 22 }}>Rápido, fácil y desde WhatsApp</p>
           <span style={{ position: "relative", display: "inline-block" }}>
@@ -1521,11 +1526,13 @@ function Inicio({ services, onReservar, schedule, onContacto, loaded, loadFailed
         ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
           {services.map((s) => (
-            <button key={s.id} onClick={() => onReservar(s.id)} className="card fade-in" style={{ textAlign: "left", borderRadius: 14, overflow: "hidden", cursor: "pointer", display: "flex", flexDirection: "column", ...(navidad ? { border: "1px solid rgba(201,162,39,0.6)", boxShadow: "0 0 14px rgba(201,162,39,0.12)" } : {}) }}>
+            <button key={s.id} onClick={() => onReservar(s.id)} className="card fade-in" style={{ textAlign: "left", borderRadius: 14, overflow: "hidden", cursor: "pointer", display: "flex", flexDirection: "column", ...(navidad ? { position: "relative", background: "#120B07", border: "1px solid rgba(201,162,39,0.7)", boxShadow: "0 0 16px rgba(201,162,39,0.15)" } : {}) }}>
               {/* Sin foto libre, el hueco se queda con el fondo de la casa y el
                   icono que ya va encima. Repetir una foto de otro servicio es
                   justamente lo que no puede pasar. */}
-              <div style={{ position: "relative", height: 110, background: "#141412" }}>
+              {/* En Navidad la foto ocupa la tarjeta entera y el nombre va
+                  encima, sobre un degradado, como en el diseño de Félix. */}
+              <div style={{ position: "relative", height: navidad ? 150 : 110, background: "#141412" }}>
                 {fotos.get(s.id) ? (
                   <img src={fotos.get(s.id)} alt={s.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
                 ) : (
@@ -1537,8 +1544,9 @@ function Inicio({ services, onReservar, schedule, onContacto, loaded, loadFailed
                   <Scissors size={13} color={GOLD} />
                 </div>
                 {navidad && <Copos />}
+                {navidad && <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, transparent 40%, rgba(18,11,7,0.92) 100%)" }} />}
               </div>
-              <div style={{ padding: 12 }}>
+              <div style={navidad ? { padding: "0 12px 12px", marginTop: -46, position: "relative" } : { padding: 12 }}>
                 <div style={{ fontWeight: 700, fontSize: 12.5, textTransform: "uppercase", marginBottom: 6, color: BONE }}>{s.name}</div>
                 <div style={{ display: "flex", alignItems: "center", gap: 5, color: GOLD, fontSize: 11.5 }}>
                   <Clock size={11} /> {s.duration} min · {s.price}€
