@@ -17,6 +17,7 @@ import { corteDeMediodia, grupoDeEspera, esperaVigente } from "../shared/franja-
 // copia de tu web" sin gastar un viaje; el servidor lo vuelve a mirar, porque
 // esto de aquí es una comodidad y se puede saltar.
 import { motivoCopiaInvalida } from "../shared/formato-copia.js";
+import { esNavidad, GuirnaldaArriba, GuirnaldaAbajo, Arbol, Gorro, SeparadorArbolito, LazoBoton, SeparadorTijeras, Copos } from "./Navidad.jsx";
 
 const BARBER_WHATSAPP = "34610975733"; // +34 610 97 57 33, sin espacios ni símbolos
 const SHOP_ADDRESS = "Calle Cereros 22, 50003 Zaragoza, España";
@@ -1464,25 +1465,41 @@ function Inicio({ services, onReservar, schedule, onContacto, loaded, loadFailed
   // El reparto se hace una vez sobre la lista entera, no servicio a servicio:
   // es lo único que garantiza que no se repita ninguna foto.
   const fotos = useMemo(() => repartirFotos(services), [services]);
+  const navidad = esNavidad();
   return (
     <div>
       <div style={{ position: "relative", padding: "78px 20px 40px", textAlign: "center", overflow: "hidden", minHeight: 420 }}>
         <img src={HERO_PHOTO} alt="Félix Barbería" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
         <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(11,11,10,0.62) 0%, rgba(11,11,10,0.80) 55%, #0B0B0A 100%)" }} />
         <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 50% 15%, rgba(201,162,39,0.18), transparent 60%)" }} />
+        {navidad && <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 50% 40%, rgba(255,170,70,0.10), rgba(60,20,5,0.25) 75%)" }} />}
+        {navidad && <Arbol />}
+        {navidad && <GuirnaldaArriba />}
+        {navidad && <GuirnaldaAbajo />}
         <div style={{ position: "relative" }} className="fade-in">
+          {navidad ? (
+            <div style={{ position: "relative", width: 220, margin: "0 auto 22px" }}>
+              <img src={LOGO_B64} alt="Félix Barbería" style={{ width: 220, height: "auto", objectFit: "contain", display: "block", filter: "sepia(1) saturate(2.4) hue-rotate(-6deg) brightness(0.96) drop-shadow(0 2px 8px rgba(0,0,0,0.6))" }} />
+              <Gorro />
+            </div>
+          ) : (
           <img src={LOGO_B64} alt="Félix Barbería" style={{ width: 220, height: "auto", objectFit: "contain", margin: "0 auto 22px", display: "block" }} />
+          )}
           <h1 className="display" style={{ fontSize: 30, fontWeight: 700, margin: "0 0 6px", textShadow: "0 2px 12px rgba(0,0,0,0.6)" }}>Reserva tu cita</h1>
-          <p style={{ color: GOLD, fontWeight: 600, fontSize: 14, marginBottom: 22 }}>Rápido, fácil y desde WhatsApp</p>
-          <button onClick={() => onReservar(null)} className="gold-btn" style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "14px 28px", borderRadius: 999, fontWeight: 700, fontSize: 14, cursor: "pointer", letterSpacing: 0.5 }}>
-            <CalendarPlus size={17} /> RESERVAR AHORA
-          </button>
+          {navidad && <SeparadorArbolito />}
+          <p className={navidad ? "display" : undefined} style={navidad ? { color: GOLD_LIGHT, fontSize: 16, marginBottom: 22, textShadow: "0 2px 8px rgba(0,0,0,0.7)" } : { color: GOLD, fontWeight: 600, fontSize: 14, marginBottom: 22 }}>Rápido, fácil y desde WhatsApp</p>
+          <span style={{ position: "relative", display: "inline-block" }}>
+            <button onClick={() => onReservar(null)} className="gold-btn" style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "14px 28px", borderRadius: 999, fontWeight: 700, fontSize: 14, cursor: "pointer", letterSpacing: 0.5, ...(navidad ? { boxShadow: "0 0 18px rgba(232,199,102,0.35)" } : {}) }}>
+              <CalendarPlus size={17} /> RESERVAR AHORA
+            </button>
+            {navidad && <LazoBoton />}
+          </span>
         </div>
       </div>
 
       <div style={{ padding: "8px 20px 28px" }}>
         <h2 className="display" style={{ fontSize: 19, fontWeight: 700, marginBottom: 4 }}>Nuestros servicios</h2>
-        <div style={{ width: 40, height: 2, background: GOLD, marginBottom: 16 }} />
+        {navidad ? <SeparadorTijeras /> : <div style={{ width: 40, height: 2, background: GOLD, marginBottom: 16 }} />}
         {cargando ? (
           <LoadingRegion label="Cargando los servicios" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
             {/* Una tarjeta por servicio, con la misma foto, el mismo relleno y
@@ -1504,7 +1521,7 @@ function Inicio({ services, onReservar, schedule, onContacto, loaded, loadFailed
         ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
           {services.map((s) => (
-            <button key={s.id} onClick={() => onReservar(s.id)} className="card fade-in" style={{ textAlign: "left", borderRadius: 14, overflow: "hidden", cursor: "pointer", display: "flex", flexDirection: "column" }}>
+            <button key={s.id} onClick={() => onReservar(s.id)} className="card fade-in" style={{ textAlign: "left", borderRadius: 14, overflow: "hidden", cursor: "pointer", display: "flex", flexDirection: "column", ...(navidad ? { border: "1px solid rgba(201,162,39,0.6)", boxShadow: "0 0 14px rgba(201,162,39,0.12)" } : {}) }}>
               {/* Sin foto libre, el hueco se queda con el fondo de la casa y el
                   icono que ya va encima. Repetir una foto de otro servicio es
                   justamente lo que no puede pasar. */}
@@ -1519,6 +1536,7 @@ function Inicio({ services, onReservar, schedule, onContacto, loaded, loadFailed
                 <div style={{ position: "absolute", top: 8, left: 8, width: 30, height: 30, borderRadius: "50%", background: "rgba(11,11,10,0.7)", border: `1px solid ${GOLD}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <Scissors size={13} color={GOLD} />
                 </div>
+                {navidad && <Copos />}
               </div>
               <div style={{ padding: 12 }}>
                 <div style={{ fontWeight: 700, fontSize: 12.5, textTransform: "uppercase", marginBottom: 6, color: BONE }}>{s.name}</div>
