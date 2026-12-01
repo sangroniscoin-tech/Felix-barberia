@@ -17,7 +17,7 @@ import { corteDeMediodia, grupoDeEspera, esperaVigente } from "../shared/franja-
 // copia de tu web" sin gastar un viaje; el servidor lo vuelve a mirar, porque
 // esto de aquí es una comodidad y se puede saltar.
 import { motivoCopiaInvalida } from "../shared/formato-copia.js";
-import { esNavidad, PORTADA_NAVIDAD, PORTADA_NAVIDAD_ANCHO_MAX, BOTON_RESERVAR_NAVIDAD, useBotonesTransparentes, SeparadorTijeras, Copos } from "./Navidad.jsx";
+import { esNavidad, PORTADA_NAVIDAD, PORTADA_NAVIDAD_ANCHO_MAX, BOTON_RESERVAR_NAVIDAD, PORTADA_NAVIDAD_PROPORCION, useBotonesTransparentes } from "./Navidad.jsx";
 
 const BARBER_WHATSAPP = "34610975733"; // +34 610 97 57 33, sin espacios ni símbolos
 const SHOP_ADDRESS = "Calle Cereros 22, 50003 Zaragoza, España";
@@ -1471,7 +1471,7 @@ function Inicio({ services, onReservar, schedule, onContacto, loaded, loadFailed
   const fotos = useMemo(() => repartirFotos(services), [services]);
   const navidad = esNavidad();
   return (
-    <div style={navidad ? { background: "radial-gradient(ellipse at 50% 420px, rgba(201,162,39,0.10), transparent 55%), linear-gradient(180deg, #140B06, #0D0806)" } : undefined}>
+    <div style={navidad ? { background: "linear-gradient(180deg, #17110A, #0D0B08 900px)" } : undefined}>
       {navidad ? (
         // La portada de Navidad es la imagen de Félix tal cual, sin tocarla:
         // su logo, su texto y su botón ya vienen dibujados. Encima solo va un
@@ -1479,7 +1479,7 @@ function Inicio({ services, onReservar, schedule, onContacto, loaded, loadFailed
         // el de siempre. El menú y el WhatsApp de arriba son los de verdad,
         // transparentes mientras la portada está arriba (ver TopChrome).
         <div style={{ position: "relative", maxWidth: PORTADA_NAVIDAD_ANCHO_MAX, margin: "0 auto" }}>
-          <img src={PORTADA_NAVIDAD} alt="Félix Barbería. Reserva tu cita: rápido, fácil y desde WhatsApp." style={{ display: "block", width: "100%", height: "auto", aspectRatio: "839 / 879" }} />
+          <img src={PORTADA_NAVIDAD} alt="Félix Barbería. Reserva tu cita: rápido, fácil y desde WhatsApp." style={{ display: "block", width: "100%", height: "auto", aspectRatio: PORTADA_NAVIDAD_PROPORCION }} />
           <h1 style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", margin: 0 }}>Reserva tu cita</h1>
           <button onClick={() => onReservar(null)} aria-label="Reservar ahora" style={{ position: "absolute", ...BOTON_RESERVAR_NAVIDAD, background: "transparent", border: "none", borderRadius: 999, cursor: "pointer", padding: 0 }} />
         </div>
@@ -1501,7 +1501,7 @@ function Inicio({ services, onReservar, schedule, onContacto, loaded, loadFailed
 
       <div style={{ padding: "8px 20px 28px" }}>
         <h2 className="display" style={{ fontSize: 19, fontWeight: 700, marginBottom: 4 }}>Nuestros servicios</h2>
-        {navidad ? <SeparadorTijeras /> : <div style={{ width: 40, height: 2, background: GOLD, marginBottom: 16 }} />}
+        <div style={{ width: 40, height: 2, background: GOLD, marginBottom: 16 }} />
         {cargando ? (
           <LoadingRegion label="Cargando los servicios" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
             {/* Una tarjeta por servicio, con la misma foto, el mismo relleno y
@@ -1523,13 +1523,11 @@ function Inicio({ services, onReservar, schedule, onContacto, loaded, loadFailed
         ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
           {services.map((s) => (
-            <button key={s.id} onClick={() => onReservar(s.id)} className="card fade-in" style={{ textAlign: "left", borderRadius: 14, overflow: "hidden", cursor: "pointer", display: "flex", flexDirection: "column", ...(navidad ? { position: "relative", background: "#120B07", border: "1px solid rgba(201,162,39,0.7)", boxShadow: "0 0 16px rgba(201,162,39,0.15)" } : {}) }}>
+            <button key={s.id} onClick={() => onReservar(s.id)} className="card fade-in" style={{ textAlign: "left", borderRadius: 14, overflow: "hidden", cursor: "pointer", display: "flex", flexDirection: "column", ...(navidad ? { background: "#15100A", border: "1px solid rgba(201,162,39,0.4)" } : {}) }}>
               {/* Sin foto libre, el hueco se queda con el fondo de la casa y el
                   icono que ya va encima. Repetir una foto de otro servicio es
                   justamente lo que no puede pasar. */}
-              {/* En Navidad la foto ocupa la tarjeta entera y el nombre va
-                  encima, sobre un degradado, como en el diseño de Félix. */}
-              <div style={{ position: "relative", height: navidad ? 150 : 110, background: "#141412" }}>
+              <div style={{ position: "relative", height: 110, background: "#141412" }}>
                 {fotos.get(s.id) ? (
                   <img src={fotos.get(s.id)} alt={s.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
                 ) : (
@@ -1540,10 +1538,8 @@ function Inicio({ services, onReservar, schedule, onContacto, loaded, loadFailed
                 <div style={{ position: "absolute", top: 8, left: 8, width: 30, height: 30, borderRadius: "50%", background: "rgba(11,11,10,0.7)", border: `1px solid ${GOLD}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <Scissors size={13} color={GOLD} />
                 </div>
-                {navidad && <Copos />}
-                {navidad && <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, transparent 40%, rgba(18,11,7,0.92) 100%)" }} />}
               </div>
-              <div style={navidad ? { padding: "0 12px 12px", marginTop: -46, position: "relative" } : { padding: 12 }}>
+              <div style={{ padding: 12 }}>
                 <div style={{ fontWeight: 700, fontSize: 12.5, textTransform: "uppercase", marginBottom: 6, color: BONE }}>{s.name}</div>
                 <div style={{ display: "flex", alignItems: "center", gap: 5, color: GOLD, fontSize: 11.5 }}>
                   <Clock size={11} /> {s.duration} min · {s.price}€
