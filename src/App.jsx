@@ -17,7 +17,7 @@ import { corteDeMediodia, grupoDeEspera, esperaVigente } from "../shared/franja-
 // copia de tu web" sin gastar un viaje; el servidor lo vuelve a mirar, porque
 // esto de aquí es una comodidad y se puede saltar.
 import { motivoCopiaInvalida } from "../shared/formato-copia.js";
-import { esNavidad, PORTADA_NAVIDAD, LOGO_NAVIDAD, Gorro, SeparadorArbolito, LazoBoton, SeparadorTijeras, Copos } from "./Navidad.jsx";
+import { esNavidad, PORTADA_NAVIDAD, PORTADA_NAVIDAD_ANCHO_MAX, BOTON_RESERVAR_NAVIDAD, useBotonesTransparentes, SeparadorTijeras, Copos } from "./Navidad.jsx";
 
 const BARBER_WHATSAPP = "34610975733"; // +34 610 97 57 33, sin espacios ni símbolos
 const SHOP_ADDRESS = "Calle Cereros 22, 50003 Zaragoza, España";
@@ -658,6 +658,7 @@ export default function FelixBarberiaApp() {
   // Si se ha llegado tocando un aviso, se arranca directamente en el panel:
   // pedirá la clave si hace falta, y después seguirá hasta la ficha.
   const [view, setView] = useState(AVISO_INICIAL ? "admin" : "inicio"); // inicio | reservar | misCitas | contacto | galeria | privacidad | admin
+  const botonesTransparentes = useBotonesTransparentes(view === "inicio" && esNavidad());
   // El destino que traía ese aviso. Vive aquí y no dentro del panel porque el
   // panel se vuelve a montar cuando la sesión caduca, y entonces se perdería
   // justo cuando más falta hace: después de teclear la clave.
@@ -1307,7 +1308,7 @@ export default function FelixBarberiaApp() {
         button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid ${GOLD}; outline-offset: 2px; }
       `}</style>
 
-      <TopChrome menuOpen={menuOpen} setMenuOpen={setMenuOpen} onAdmin={() => goTo("admin")} onInicio={() => goTo("inicio")} onMisCitas={() => goTo("misCitas")} onContacto={() => goTo("contacto")} onGaleria={() => goTo("galeria")} onPrivacidad={() => goTo("privacidad")} />
+      <TopChrome transparente={botonesTransparentes && !menuOpen} menuOpen={menuOpen} setMenuOpen={setMenuOpen} onAdmin={() => goTo("admin")} onInicio={() => goTo("inicio")} onMisCitas={() => goTo("misCitas")} onContacto={() => goTo("contacto")} onGaleria={() => goTo("galeria")} onPrivacidad={() => goTo("privacidad")} />
 
       <div className="wood-bg" style={{ paddingBottom: 78, minHeight: "100vh" }}>
         {MAINTENANCE_MODE && <MaintenanceBanner />}
@@ -1407,10 +1408,13 @@ function MaintenanceCard() {
   );
 }
 
-function TopChrome({ menuOpen, setMenuOpen, onAdmin, onInicio, onMisCitas, onContacto, onGaleria, onPrivacidad }) {
+function TopChrome({ transparente = false, menuOpen, setMenuOpen, onAdmin, onInicio, onMisCitas, onContacto, onGaleria, onPrivacidad }) {
   return (
     <div style={{ position: "sticky", top: 0, zIndex: 30 }}>
-      <div style={{ position: "absolute", top: 14, left: 16, right: 16, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      {/* `transparente`: en la portada de Navidad, arriba del todo, estos dos
+          botones están dibujados en la imagen justo debajo (#171). Siguen
+          ahí y se tocan igual; solo no se pintan dos veces. */}
+      <div style={{ position: "absolute", top: 14, left: 16, right: 16, display: "flex", justifyContent: "space-between", alignItems: "center", opacity: transparente ? 0 : 1, transition: "opacity 0.2s" }}>
         <button onClick={() => setMenuOpen((v) => !v)} style={{ background: "rgba(0,0,0,0.35)", border: `1px solid rgba(201,162,39,0.5)`, borderRadius: 999, width: 38, height: 38, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: GOLD }}>
           <Menu size={18} />
         </button>
@@ -1468,39 +1472,32 @@ function Inicio({ services, onReservar, schedule, onContacto, loaded, loadFailed
   const navidad = esNavidad();
   return (
     <div style={navidad ? { background: "radial-gradient(ellipse at 50% 420px, rgba(201,162,39,0.10), transparent 55%), linear-gradient(180deg, #140B06, #0D0806)" } : undefined}>
-      <div style={{ position: "relative", padding: "78px 20px 40px", textAlign: "center", overflow: "hidden", minHeight: 420 }}>
-        {navidad ? (
-          <>
-            <img src={PORTADA_NAVIDAD} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "center top" }} />
-            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, transparent 88%, #140B06 100%)" }} />
-          </>
-        ) : (
-          <>
-            <img src={HERO_PHOTO} alt="Félix Barbería" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
-            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(11,11,10,0.62) 0%, rgba(11,11,10,0.80) 55%, #0B0B0A 100%)" }} />
-            <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 50% 15%, rgba(201,162,39,0.18), transparent 60%)" }} />
-          </>
-        )}
-        <div style={{ position: "relative" }} className="fade-in">
-          {navidad ? (
-            <div style={{ position: "relative", width: 220, margin: "0 auto 22px" }}>
-              <img src={LOGO_NAVIDAD} alt="Félix Barbería" style={{ width: 220, height: "auto", objectFit: "contain", display: "block", filter: "drop-shadow(0 2px 8px rgba(0,0,0,0.6))" }} />
-              <Gorro />
-            </div>
-          ) : (
-          <img src={LOGO_B64} alt="Félix Barbería" style={{ width: 220, height: "auto", objectFit: "contain", margin: "0 auto 22px", display: "block" }} />
-          )}
-          <h1 className="display" style={navidad ? { fontSize: 34, fontWeight: 500, color: "#F5EBD6", margin: "0 0 6px", textShadow: "0 2px 12px rgba(0,0,0,0.7)" } : { fontSize: 30, fontWeight: 700, margin: "0 0 6px", textShadow: "0 2px 12px rgba(0,0,0,0.6)" }}>Reserva tu cita</h1>
-          {navidad && <SeparadorArbolito />}
-          <p className={navidad ? "display" : undefined} style={navidad ? { color: GOLD_LIGHT, fontSize: 16, marginBottom: 22, textShadow: "0 2px 8px rgba(0,0,0,0.7)" } : { color: GOLD, fontWeight: 600, fontSize: 14, marginBottom: 22 }}>Rápido, fácil y desde WhatsApp</p>
-          <span style={{ position: "relative", display: "inline-block" }}>
-            <button onClick={() => onReservar(null)} className="gold-btn" style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "14px 28px", borderRadius: 999, fontWeight: 700, fontSize: 14, cursor: "pointer", letterSpacing: 0.5, ...(navidad ? { boxShadow: "0 0 18px rgba(232,199,102,0.35)" } : {}) }}>
+      {navidad ? (
+        // La portada de Navidad es la imagen de Félix tal cual, sin tocarla:
+        // su logo, su texto y su botón ya vienen dibujados. Encima solo va un
+        // botón invisible justo sobre «Reservar ahora», que hace lo mismo que
+        // el de siempre. El menú y el WhatsApp de arriba son los de verdad,
+        // transparentes mientras la portada está arriba (ver TopChrome).
+        <div style={{ position: "relative", maxWidth: PORTADA_NAVIDAD_ANCHO_MAX, margin: "0 auto" }}>
+          <img src={PORTADA_NAVIDAD} alt="Félix Barbería. Reserva tu cita: rápido, fácil y desde WhatsApp." style={{ display: "block", width: "100%", height: "auto", aspectRatio: "839 / 879" }} />
+          <h1 style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", margin: 0 }}>Reserva tu cita</h1>
+          <button onClick={() => onReservar(null)} aria-label="Reservar ahora" style={{ position: "absolute", ...BOTON_RESERVAR_NAVIDAD, background: "transparent", border: "none", borderRadius: 999, cursor: "pointer", padding: 0 }} />
+        </div>
+      ) : (
+        <div style={{ position: "relative", padding: "78px 20px 40px", textAlign: "center", overflow: "hidden", minHeight: 420 }}>
+          <img src={HERO_PHOTO} alt="Félix Barbería" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(11,11,10,0.62) 0%, rgba(11,11,10,0.80) 55%, #0B0B0A 100%)" }} />
+          <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 50% 15%, rgba(201,162,39,0.18), transparent 60%)" }} />
+          <div style={{ position: "relative" }} className="fade-in">
+            <img src={LOGO_B64} alt="Félix Barbería" style={{ width: 220, height: "auto", objectFit: "contain", margin: "0 auto 22px", display: "block" }} />
+            <h1 className="display" style={{ fontSize: 30, fontWeight: 700, margin: "0 0 6px", textShadow: "0 2px 12px rgba(0,0,0,0.6)" }}>Reserva tu cita</h1>
+            <p style={{ color: GOLD, fontWeight: 600, fontSize: 14, marginBottom: 22 }}>Rápido, fácil y desde WhatsApp</p>
+            <button onClick={() => onReservar(null)} className="gold-btn" style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "14px 28px", borderRadius: 999, fontWeight: 700, fontSize: 14, cursor: "pointer", letterSpacing: 0.5 }}>
               <CalendarPlus size={17} /> RESERVAR AHORA
             </button>
-            {navidad && <LazoBoton />}
-          </span>
+          </div>
         </div>
-      </div>
+      )}
 
       <div style={{ padding: "8px 20px 28px" }}>
         <h2 className="display" style={{ fontSize: 19, fontWeight: 700, marginBottom: 4 }}>Nuestros servicios</h2>
