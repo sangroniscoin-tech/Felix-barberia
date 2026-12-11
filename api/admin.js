@@ -161,9 +161,13 @@ export default async function handler(req, res) {
       // precio ni un estado.
       //
       // Se valida aquí aunque el panel ya lo haga: cualquiera con el pase puede
-      // llamar a esta ruta a mano. Enteros positivos, sin repetidos y con tope —
-      // un grupo son cinco como mucho—, para que ni un cuerpo enorme ni una
-      // cadena rara lleguen a la consulta.
+      // llamar a esta ruta a mano. Sin repetidos y con tope —un grupo son cinco
+      // como mucho—, para que ni un cuerpo enorme ni una cadena rara lleguen a
+      // la consulta.
+      //
+      // Los ids de `appointments` son TEXTO (letras, cifras, `_` y `-`), no
+      // números. La primera versión pedía enteros y rechazaba todas las marcas
+      // de verdad con un 400 (#181): la palomita salía y se iba.
       //
       // La hora la pone el reloj del SERVIDOR y no llega en la petición, por lo
       // mismo que `notified_at` y la fecha de la última copia: si viniera de
@@ -172,7 +176,7 @@ export default async function handler(req, res) {
         const ids = body.ids;
         if (
           !Array.isArray(ids) || ids.length === 0 || ids.length > 10 ||
-          !ids.every((n) => Number.isInteger(n) && n > 0)
+          !ids.every((n) => typeof n === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(n))
         ) {
           return res.status(400).json({ ok: false, reason: "invalid_input", message: "Faltan las citas a marcar." });
         }
