@@ -112,6 +112,10 @@ acceptance criteria on every change from here on:
   panel: **el mensaje se escribe cuando se sabe a qué se escribe** —un hueco libre, una
   cita anulada— y se deja vacío cuando no. Rellenarlo aquí «para ayudar» es deshacerlo.
   Sin teléfono no hay botón, y en una cita cancelada sí lo hay, igual que «Llamar».
+- **Los recordatorios de cita los manda él, a mano** (#178): «Recordatorios de mañana» en Hoy
+  lista el **siguiente día que abre** con el WhatsApp ya escrito (día, hora, servicio,
+  dirección), y al pulsarlo queda «✓ Avisado» en el servidor (`reminded_at`). Lo pidió así
+  porque le fallan clientes; un envío automático sigue siendo lo descartado más abajo.
 - Everything is in Spanish, for customers in Zaragoza. It is installable as a phone app
   (PWA) and is used mostly on phones.
 - Services and prices live in the data store, not the code, and Félix can change them
