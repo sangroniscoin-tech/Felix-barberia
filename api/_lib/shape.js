@@ -54,6 +54,19 @@ export function appointmentOut(r) {
   return out;
 }
 
+// La cita tal y como la ve el PANEL: la de siempre más la marca de "ya le
+// recordé la cita por WhatsApp". Va en una función aparte y no dentro de
+// `appointmentOut` a propósito: ésa también la usan rutas que contestan a
+// quien reserva (`appointments`), y la marca de Félix no es asunto de nadie
+// más. Sólo la importan `admin-data` y nadie más; `bootstrap` ni siquiera
+// usa `appointmentOut` (sirve `busyBlockOut`), así que no puede llevarla.
+//
+// Va SIEMPRE, incluso en `null`: "nunca recordada" tiene que poder
+// distinguirse de un campo que no ha llegado.
+export function appointmentPanelOut(r) {
+  return { ...appointmentOut(r), remindedAt: r.reminded_at ?? null };
+}
+
 // El cierre de caja de un día. Sin efectivo dentro: el efectivo es el total
 // del día menos estas dos cifras, y se calcula al pintarlo. Guardar —o
 // servir— una cifra derivada es la forma de que un día deje de cuadrar con

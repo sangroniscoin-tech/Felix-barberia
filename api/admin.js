@@ -26,9 +26,10 @@ export default async function handler(req, res) {
   // "lastBackup" no manda ninguna lista: no es una colección que se reemplace,
   // es una marca de tiempo, y la pone el servidor. "waitlistEntry" tampoco:
   // toca UNA fila por su id, que es justo lo contrario de reemplazar la lista.
+  // "appointmentReminder" tampoco: lleva una lista de ids, no una colección.
   // Todo lo demás sí llega con su lista entera y sin ella no hay nada que
   // guardar.
-  const SIN_LISTA = ["lastBackup", "waitlistEntry"];
+  const SIN_LISTA = ["lastBackup", "waitlistEntry", "appointmentReminder"];
   if (!SIN_LISTA.includes(collection) && !Array.isArray(items) && typeof items !== "object") {
     return res.status(400).json({ ok: false, reason: "invalid_input", message: "Falta la lista." });
   }
@@ -152,6 +153,35 @@ export default async function handler(req, res) {
         }
 
         return res.status(400).json({ ok: false, reason: "invalid_input", message: "No sé qué hacer con esa entrada." });
+      }
+
+      // "Ya le he mandado el recordatorio de su cita". Marca UNA o varias citas
+      // (una reserva de grupo son N filas y un solo mensaje) y nada más: toca
+      // `reminded_at` y ningún otro campo, así que no puede mover una hora, un
+      // precio ni un estado.
+      //
+      // Se valida aquí aunque el panel ya lo haga: cualquiera con el pase puede
+      // llamar a esta ruta a mano. Enteros positivos, sin repetidos y con tope —
+      // un grupo son cinco como mucho—, para que ni un cuerpo enorme ni una
+      // cadena rara lleguen a la consulta.
+      //
+      // La hora la pone el reloj del SERVIDOR y no llega en la petición, por lo
+      // mismo que `notified_at` y la fecha de la última copia: si viniera de
+      // fuera, "recordada el jueves" lo decidiría quien llama.
+      case "appointmentReminder": {
+        const ids = body.ids;
+        if (
+          !Array.isArray(ids) || ids.length === 0 || ids.length > 10 ||
+          !ids.every((n) => Number.isInteger(n) && n > 0)
+        ) {
+          return res.status(400).json({ ok: false, reason: "invalid_input", message: "Faltan las citas a marcar." });
+        }
+        const { error } = await supabase
+          .from("appointments")
+          .update({ reminded_at: new Date().toISOString() })
+          .in("id", [...new Set(ids)]);
+        if (error) throw new Error(error.message);
+        break;
       }
 
       // Cuándo se descargó la última copia. Es lo ÚNICO que escribe la

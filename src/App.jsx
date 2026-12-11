@@ -338,6 +338,20 @@ function limpiarUrlDelAviso() {
   } catch { /* si el navegador no deja, el destino ya se ha aplicado igual */ }
 }
 
+// ¿Está cerrado ese día entero? Bloqueado a mano, festivo, de vacaciones, o un
+// día de la semana sin ningún tramo en el horario. Es LA regla de "cerrado":
+// la pantalla de reservar la usa para tachar días y la lista de recordatorios
+// para saltarse un domingo, y no pueden discrepar sobre qué día abre Félix.
+function diaCerrado(d, { blockedDays, festivos, vacationRanges, schedule }) {
+  const k = dateKey(d);
+  if (blockedDays.includes(k) || festivos.includes(k)) return true;
+  for (const r of vacationRanges) {
+    if (k >= r.start && k <= r.end) return true;
+  }
+  if ((schedule[d.getDay()] || []).length === 0) return true;
+  return false;
+}
+
 function fmtLong(d) {
   return `${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}`;
 }
@@ -817,6 +831,29 @@ export default function FelixBarberiaApp() {
     );
   }
 
+  // "Ya le he mandado el recordatorio" a una cita, o a todas las de un grupo.
+  // Se marca en pantalla al instante y se escribe en el servidor, que pone la
+  // hora con su reloj: la marca tiene que seguir ahí si Félix cierra la app o
+  // la abre desde otro móvil. Si el servidor no la acepta se deshace aquí y se
+  // devuelve false, para que quien llama lo diga: el chat ya se ha abierto, y
+  // el recordatorio importa más que la marca.
+  async function marcarRecordadas(ids) {
+    if (blockedByMaintenance()) return false;
+    const marca = new Date().toISOString();
+    setAdminAppointments((prev) => prev.map((a) => (ids.includes(a.id) ? { ...a, remindedAt: marca } : a)));
+    try {
+      await apiSend("/api/admin", "POST", { collection: "appointmentReminder", ids }, { auth: true });
+      return true;
+    } catch (e) {
+      setAdminAppointments((prev) => prev.map((a) => (ids.includes(a.id) && a.remindedAt === marca ? { ...a, remindedAt: null } : a)));
+      if (e.status === 401 || e.status === 503) {
+        clearAdminSession();
+        setAdminEpoch((n) => n + 1);
+      }
+      return false;
+    }
+  }
+
   // La X: se resolvió, o ya no interesa. Borra una fila y nada más.
   async function removeWaitlistEntry(id) {
     return escribirEntradaEspera(id, { action: "remove" }, (prev) => prev.filter((w) => w.id !== id));
@@ -1129,7 +1166,7 @@ export default function FelixBarberiaApp() {
     setMenuOpen(false);
   }
 
-  const shared = { services, setServices, barbers, setBarbers, appointments, holds, latestHoldsRef, createHold, releaseHold, createAppointment, cancelAppointment, cancelAppointmentGroup, setAppointmentNoShow, setAppointmentCharged, refreshAppointments, blockedRanges, setBlockedRanges, blockedDays, setBlockedDays, festivos, setFestivos, vacationRanges, setVacationRanges, portfolio, setPortfolio, waitlist, markWaitlistNotified, removeWaitlistEntry, joinWaitlist, schedule, setSchedule };
+  const shared = { services, setServices, barbers, setBarbers, appointments, holds, latestHoldsRef, createHold, releaseHold, createAppointment, cancelAppointment, cancelAppointmentGroup, setAppointmentNoShow, setAppointmentCharged, refreshAppointments, blockedRanges, setBlockedRanges, blockedDays, setBlockedDays, festivos, setFestivos, vacationRanges, setVacationRanges, portfolio, setPortfolio, waitlist, markWaitlistNotified, removeWaitlistEntry, marcarRecordadas, joinWaitlist, schedule, setSchedule };
 
   return (
     <div style={{ fontFamily: "Inter, sans-serif", background: "#0B0B0A", minHeight: "100vh", color: BONE }}>
@@ -2252,13 +2289,7 @@ function ClientBooking({ services, barbers, appointments, holds, latestHoldsRef,
   }, [hold, step, dataStepNum, dateStepNum]);
 
   function isDayFullyBlocked(d) {
-    const k = dateKey(d);
-    if (blockedDays.includes(k) || festivos.includes(k)) return true;
-    for (const r of vacationRanges) {
-      if (k >= r.start && k <= r.end) return true;
-    }
-    if ((schedule[d.getDay()] || []).length === 0) return true;
-    return false;
+    return diaCerrado(d, { blockedDays, festivos, vacationRanges, schedule });
   }
 
   const days = useMemo(() => {
@@ -3358,7 +3389,7 @@ function AdminLogin({ onSuccess }) {
   );
 }
 
-function AdminPanel({ services, setServices, barbers, setBarbers, appointments, closes, saveClose, removeClose, holds, createAppointment, cancelAppointment, setAppointmentNoShow, setAppointmentCharged, refreshAppointments, blockedDays, setBlockedDays, festivos, setFestivos, vacationRanges, setVacationRanges, blockedRanges, setBlockedRanges, portfolio, setPortfolio, waitlist, markWaitlistNotified, removeWaitlistEntry, schedule, setSchedule, loaded, avisoDestino, loadCancelledFor, lastBackup, descargarCopia, restaurarCopia, onAvisoAplicado }) {
+function AdminPanel({ services, setServices, barbers, setBarbers, appointments, closes, saveClose, removeClose, holds, createAppointment, cancelAppointment, setAppointmentNoShow, setAppointmentCharged, refreshAppointments, blockedDays, setBlockedDays, festivos, setFestivos, vacationRanges, setVacationRanges, blockedRanges, setBlockedRanges, portfolio, setPortfolio, waitlist, markWaitlistNotified, removeWaitlistEntry, marcarRecordadas, schedule, setSchedule, loaded, avisoDestino, loadCancelledFor, lastBackup, descargarCopia, restaurarCopia, onAvisoAplicado }) {
   // Si ya hay una sesión viva no se vuelve a pedir la clave. Caduca sola en
   // una hora, y el servidor la comprueba en cada escritura de todos modos:
   // esto solo decide qué pantalla se enseña.
@@ -3417,6 +3448,8 @@ function AdminPanel({ services, setServices, barbers, setBarbers, appointments, 
   // Las citas que ya hay dentro de un cierre. `onConfirm` sólo existe al añadir
   // (guarda el cierre); al abrirlo desde un ⚠ de Ajustes sólo se ve la lista.
   const [citasDentro, setCitasDentro] = useState(null);
+  // La lista de "Recordatorios de mañana", abierta o no.
+  const [recordatorios, setRecordatorios] = useState(false);
   const marcaCitas = (cierre) => citasDentroDeCierre(cierre, appointments);
   // Guarda directo si no hay citas dentro; si las hay, pregunta antes.
   function guardarCierre(cierre, guardar) {
@@ -4033,6 +4066,19 @@ function AdminPanel({ services, setServices, barbers, setBarbers, appointments, 
 
           {tab === "dia" && (
             <div className="fade-in">
+              {/* Sólo con los datos del panel de fiar: un "0 de 0" mientras
+                  carga, o tras un fallo, diría "no tienes nada que avisar". */}
+              {loaded && datosFiables && (() => {
+                const { filas } = recordatoriosDeManana(appointments, { blockedDays, festivos, vacationRanges, schedule });
+                const conTelefono = filas.filter((f) => f.numero);
+                const pendientes = conTelefono.filter((f) => !f.avisada).length;
+                return (
+                  <button onClick={() => setRecordatorios(true)} className="ghost-btn" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", marginBottom: 12, padding: 11, borderRadius: 10, fontSize: 13, cursor: "pointer" }}>
+                    <MessageCircle size={15} /> Recordatorios de mañana
+                    <span style={{ color: GOLD, fontWeight: 700 }}>{pendientes} de {conTelefono.length}</span>
+                  </button>
+                );
+              })()}
               <DateNav date={cursorDate} onPrev={() => setCursorDate(addDays(cursorDate, -1))} onNext={() => setCursorDate(addDays(cursorDate, 1))} label={fmtLong(cursorDate)} />
               {/* Se ha llegado tocando un aviso y la cita ya no está. El día se
                   abre igual y se dice en una línea, en vez de no hacer nada. */}
@@ -4365,6 +4411,7 @@ function AdminPanel({ services, setServices, barbers, setBarbers, appointments, 
           acaba de destapar. Ése es el orden bueno: primero se avisa a quien se
           queda sin cita, y después se mira a quién se le ofrece el hueco. */}
       {citasDentro && <CitasDentroModal citas={citasDentro.citas} services={services} onConfirm={citasDentro.onConfirm} onClose={() => setCitasDentro(null)} />}
+      {recordatorios && <RecordatoriosModal appointments={appointments} services={services} agenda={{ blockedDays, festivos, vacationRanges, schedule }} marcar={marcarRecordadas} onClose={() => setRecordatorios(false)} />}
       {avisarCancelada && <AvisarCanceladaModal appt={avisarCancelada} onClose={() => setAvisarCancelada(null)} />}
 
       {selectedAppt && <ApptModal appt={selectedAppt} services={services} barbers={barbers} groupSize={groupSizes[selectedAppt.groupId]} onClose={() => setSelectedAppt(null)} onCancel={() => cancelAppt(selectedAppt.id)} onToggleNoShow={() => toggleNoShow(selectedAppt.id)} />}
@@ -5656,6 +5703,150 @@ function AvisarCanceladaModal({ appt, onClose }) {
           </button>
         </>
       )}
+    </ModalShell>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Recordatorios de mañana (#178).
+//
+// Félix avisa a mano, uno por uno, el día antes: nada se manda solo. Esto sólo
+// prepara la lista y el mensaje; `wa.me` abre el chat con el texto puesto y lo
+// envía él.
+
+// El siguiente día que abre la barbería, empezando MAÑANA. Si mañana es
+// domingo, festivo, vacaciones o un día bloqueado entero, salta al siguiente
+// abierto, con la misma regla de "cerrado" que la pantalla de reservar. El tope
+// de 30 días evita un bucle si todo estuviera cerrado; null si no hay ninguno.
+function siguienteDiaAbierto(agenda, desde = new Date()) {
+  for (let i = 1; i <= 30; i++) {
+    const d = addDays(desde, i);
+    if (!diaCerrado(d, agenda)) return d;
+  }
+  return null;
+}
+
+// "viernes 12": el día como se dice en voz alta, sin el mes.
+function diaCorto(d) {
+  return `${DIAS[d.getDay()].toLowerCase()} ${d.getDate()}`;
+}
+
+// El recordatorio de una reserva (una cita, o varias si vinieron juntos). Una
+// función pura, al estilo de `mensajeCierre`. Sin nombre se saluda sin nombre:
+// los datos de una cita vieja se purgan, y "Hola Datos borrados" es peor que
+// "Hola". La calle sale de SHOP_ADDRESS, sin repetirla aquí.
+function mensajeRecordatorio(citas, services, dia, esManana) {
+  const calle = SHOP_ADDRESS.split(",")[0];
+  const nombre = String(citas[0].name || "").trim();
+  const hola = nombre ? `Hola ${nombre}` : "Hola";
+  const cuando = esManana ? `de mañana, ${diaCorto(dia)}` : `del ${diaCorto(dia)}`;
+  const servicio = (a) => String(services.find((x) => x.id === a.service)?.name || a.service || "").toLowerCase();
+  if (citas.length === 1) {
+    const a = citas[0];
+    return `${hola}, soy Félix de Félix Barbería. Te recuerdo tu cita ${cuando}, a las ${a.time} para ${servicio(a)}, en ${calle}. Si no puedes venir, avísame y le doy el hueco a otro.`;
+  }
+  const detalle = citas
+    .map((a) => `${String(a.name || "").trim() ? `${String(a.name).trim()} ` : ""}a las ${a.time} para ${servicio(a)}`)
+    .join(", ");
+  return `${hola}, soy Félix de Félix Barbería. Te recuerdo vuestras citas ${cuando}: ${detalle}, en ${calle}. Si no podéis venir, avisadme y le doy el hueco a otro.`;
+}
+
+// Las filas de la lista: las citas no canceladas del siguiente día abierto,
+// por hora, con las de una misma reserva de grupo juntas en UNA fila (un solo
+// mensaje, y la marca va a todas). Una fila sin teléfono no tiene número y no
+// cuenta como pendiente: no hay manera de avisarla desde aquí.
+function recordatoriosDeManana(appointments, agenda) {
+  const dia = siguienteDiaAbierto(agenda);
+  if (!dia) return { dia: null, esManana: false, filas: [] };
+  const k = dateKey(dia);
+  const esManana = k === dateKey(addDays(new Date(), 1));
+  const delDia = appointments
+    .filter((a) => a.dateKey === k && !a.cancelada && !a.cancelledAt)
+    .sort((a, b) => a.time.localeCompare(b.time));
+  const porGrupo = new Map();
+  const filas = [];
+  for (const a of delDia) {
+    let fila = a.groupId != null ? porGrupo.get(a.groupId) : null;
+    if (!fila) {
+      fila = { key: a.groupId != null ? `g${a.groupId}` : `a${a.id}`, citas: [] };
+      if (a.groupId != null) porGrupo.set(a.groupId, fila);
+      filas.push(fila);
+    }
+    fila.citas.push(a);
+  }
+  for (const f of filas) {
+    f.numero = waMeNumero((f.citas.find((a) => a.phone) || {}).phone);
+    // Avisada = todas sus citas llevan la marca: si una del grupo se reservó
+    // después, la fila vuelve a salir pendiente.
+    f.avisada = f.citas.every((a) => a.remindedAt);
+  }
+  return { dia, esManana, filas };
+}
+
+function RecordatoriosModal({ appointments, services, agenda, marcar, onClose }) {
+  const { dia, esManana, filas } = recordatoriosDeManana(appointments, agenda);
+  const [error, setError] = useState(null);
+
+  // Se marca al pulsar, no al enviar: Félix puede cerrar el chat sin mandar
+  // nada y la marca quedará puesta. Es lo acordado. El chat se abre igualmente
+  // (el enlace lo abre el navegador); si guardar la marca falla se dice, pero
+  // el recordatorio importa más que la marca.
+  async function alPulsar(fila) {
+    if (fila.avisada) return;
+    setError(null);
+    const ok = await marcar(fila.citas.map((a) => a.id));
+    if (!ok) setError("No se ha podido guardar la marca de «Avisado». El chat se ha abierto igualmente.");
+  }
+
+  return (
+    <ModalShell title="Recordatorios de mañana" onClose={onClose}>
+      {!dia ? (
+        <div style={{ fontSize: 13, color: BONE, lineHeight: 1.5 }}>No hay ningún día abierto en los próximos 30 días.</div>
+      ) : (
+        <>
+          <div style={{ fontSize: 13, color: BONE, lineHeight: 1.5 }}>
+            Citas {esManana ? "de mañana" : "del"} {diaCorto(dia)}. Se abre su WhatsApp con el mensaje escrito. No se manda solo: lo puedes cambiar antes de enviarlo.
+          </div>
+          {error && (
+            <div style={{ marginTop: 10, padding: 8, borderRadius: 8, background: "rgba(224,160,160,0.12)", color: "#e0a0a0", fontSize: 12 }}>{error}</div>
+          )}
+          {filas.length === 0 ? (
+            <div style={{ marginTop: 14, textAlign: "center", fontSize: 13, color: SMOKE }}>No tienes citas el {diaCorto(dia)}</div>
+          ) : (
+            <div style={{ marginTop: 10 }}>
+              {filas.map((f) => (
+                <div key={f.key} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+                  <div style={{ flex: 1, fontSize: 12.5, lineHeight: 1.4 }}>
+                    {f.citas.map((a) => (
+                      <div key={a.id}>
+                        <span style={{ fontWeight: 600 }}>{a.time}</span> · <span style={{ fontStyle: a.name ? undefined : "italic" }}>{shownName(a)}</span>
+                        <span style={{ color: SMOKE }}> · {services.find((x) => x.id === a.service)?.name || a.service}</span>
+                      </div>
+                    ))}
+                    {!f.numero && <div style={{ color: SMOKE, fontStyle: "italic" }}>Sin teléfono</div>}
+                    {f.numero && f.avisada && <div style={{ color: GOLD, fontWeight: 600 }}>✓ Avisado</div>}
+                  </div>
+                  {f.numero && (
+                    <a
+                      href={`https://wa.me/${f.numero}?text=${encodeURIComponent(mensajeRecordatorio(f.citas, services, dia, esManana))}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => alPulsar(f)}
+                      className="ghost-btn"
+                      style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 10px", borderRadius: 8, fontSize: 12, textDecoration: "none" }}
+                    >
+                      <MessageCircle size={14} /> WhatsApp
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      <button onClick={onClose} className="ghost-btn" style={{ width: "100%", marginTop: 14, padding: 11, borderRadius: 10, fontSize: 12.5, cursor: "pointer" }}>
+        Cerrar
+      </button>
     </ModalShell>
   );
 }

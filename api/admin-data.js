@@ -6,7 +6,7 @@
 // panel tuviera que ir primero: sin una puerta con llave no había ningún
 // sitio desde el que darle a Félix lo que sí necesita ver.
 import { getSupabase, fail, methodNotAllowed } from "./_lib/supabase.js";
-import { appointmentOut, waitlistOut, closeOut } from "./_lib/shape.js";
+import { appointmentPanelOut, waitlistOut, closeOut } from "./_lib/shape.js";
 import { requireAdmin } from "./_lib/adminAuth.js";
 import { armarCopia } from "./_lib/copia.js";
 import { restaurarCopia, CopiaInvalida } from "./_lib/restaurar.js";
@@ -119,7 +119,7 @@ export default async function handler(req, res) {
 
     const salida = {
       ok: true,
-      appointments: appointments.data.map(appointmentOut),
+      appointments: appointments.data.map(appointmentPanelOut),
       waitlist: waitlist.data.map(waitlistOut),
       closes: closes.data.map(closeOut),
       // null significa "no se ha hecho nunca una copia", que es distinto de
@@ -128,7 +128,7 @@ export default async function handler(req, res) {
     };
     // Sin el parámetro, la respuesta es exactamente la de siempre: ni un campo
     // más. Quien no pregunta por canceladas no se entera de que existen.
-    if (dia) salida.cancelled = cancelled.data.map(appointmentOut);
+    if (dia) salida.cancelled = cancelled.data.map(appointmentPanelOut);
 
     return res.status(200).json(salida);
   } catch (e) {
