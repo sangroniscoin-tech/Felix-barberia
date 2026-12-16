@@ -26,6 +26,10 @@ endorsement.
   alone: a public id is a cancellable booking. Identity is served by exactly two routes,
   `/api/my-appointments` (exact full phone, never a partial match) and `/api/admin-data`
   (the panel's key). Never widen the public payload to "just add the name".
+- **Supabase returns at most 1000 rows per request, silently.** Any read that can grow
+  without a bound (the panel's appointments, the backup) goes through `_lib/trozos.js`
+  with an `ORDER BY` ending in `id`. Crossing 1000 hid four live bookings from the panel
+  on 2026-12-16 (#183). Reads bounded by day, phone or group don't need it.
 - Writes that a **customer** performs need a public route of their own that does one
   thing. `/api/waitlist` only inserts. Routing a customer action through `/api/admin` is
   what broke joining the waiting list the moment that endpoint grew a lock.
