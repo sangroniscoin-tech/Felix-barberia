@@ -20,6 +20,7 @@
 // no tenga que enterarse de la mudanza.
 export { FORMATO_COPIA, APP_COPIA } from "../../shared/formato-copia.js";
 import { FORMATO_COPIA, APP_COPIA } from "../../shared/formato-copia.js";
+import { traerPorTrozos } from "./trozos.js";
 
 // Las tablas de negocio, con la columna por la que se ordenan. El orden no es
 // decorativo: dos copias seguidas tienen que salir iguales, y sin ORDER BY
@@ -50,21 +51,12 @@ const TABLAS = [
 // agenda RECORTADA en cuanto la barbería pase de ese número, y lo haría sin
 // decir nada. Una copia recortada en silencio es peor que no tenerla: parece
 // completa. Por eso se pide por trozos hasta que un trozo viene corto.
-const TROZO = 1000;
+// El trozo y el bucle viven en _lib/trozos.js, que comparte el panel (#183).
 
 async function traerTodo(supabase, tabla, orden) {
-  const filas = [];
-  for (let desde = 0; ; desde += TROZO) {
-    const { data, error } = await supabase
-      .from(tabla)
-      .select("*")
-      .order(orden)
-      .range(desde, desde + TROZO - 1);
-    if (error) throw new Error(`${tabla}: ${error.message}`);
-    const lote = data || [];
-    filas.push(...lote);
-    if (lote.length < TROZO) return filas;
-  }
+  const { data, error } = await traerPorTrozos(() => supabase.from(tabla).select("*").order(orden));
+  if (error) throw new Error(`${tabla}: ${error.message}`);
+  return data;
 }
 
 // El documento entero, tal y como cae en el móvil de Félix.

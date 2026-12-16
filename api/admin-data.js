@@ -12,6 +12,7 @@ import { armarCopia } from "./_lib/copia.js";
 import { restaurarCopia, CopiaInvalida } from "./_lib/restaurar.js";
 import { CLAVE_ULTIMA_COPIA } from "./_lib/meta.js";
 import { leerParam } from "./_lib/query.js";
+import { traerPorTrozos } from "./_lib/trozos.js";
 
 // Un día, o nada. Lo que llegue en la query lo escribe quien quiera: si no es
 // exactamente una fecha, no se consulta nada — nunca se mete en la consulta
@@ -87,7 +88,14 @@ export default async function handler(req, res) {
     const consultas = [
       // Esta consulta NO cambia. El dinero, los recuentos, los rankings y la
       // lista del día salen de aquí, y las canceladas siguen fuera de todos.
-      supabase.from("appointments").select("*").eq("is_sample_data", false).neq("status", "cancelled"),
+      //
+      // Por trozos (#183): pasa de mil filas, que es lo máximo que Supabase
+      // devuelve de una vez, y lo que sobraba desaparecía del panel sin aviso.
+      traerPorTrozos(() =>
+        supabase.from("appointments").select("*")
+          .eq("is_sample_data", false).neq("status", "cancelled")
+          .order("appointment_date").order("start_time").order("id")
+      ),
       supabase.from("waitlist").select("*").order("created_at"),
       // Los cierres de caja, todos. Es una fila por día trabajado y sólo
       // lleva una fecha y dos importes: cabe de sobra aquí, y así el panel
