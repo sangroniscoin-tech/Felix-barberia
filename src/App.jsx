@@ -5743,12 +5743,12 @@ function mensajeRecordatorio(citas, services, dia, esManana) {
   const servicio = (a) => String(services.find((x) => x.id === a.service)?.name || a.service || "").toLowerCase();
   if (citas.length === 1) {
     const a = citas[0];
-    return `${hola}, soy Félix de Félix Barbería. Te recuerdo tu cita ${cuando}, a las ${a.time} para ${servicio(a)}, en ${calle}. Si no puedes venir, avísame y le doy el hueco a otro.`;
+    return `${hola}, soy Félix de Félix Barbería. Te recuerdo tu cita ${cuando}, a las ${a.time} para ${servicio(a)}, en ${calle}. ¡Te espero! Si te surge algo y no puedes venir, avísame, por favor.`;
   }
   const detalle = citas
     .map((a) => `${String(a.name || "").trim() ? `${String(a.name).trim()} ` : ""}a las ${a.time} para ${servicio(a)}`)
     .join(", ");
-  return `${hola}, soy Félix de Félix Barbería. Te recuerdo vuestras citas ${cuando}: ${detalle}, en ${calle}. Si no podéis venir, avisadme y le doy el hueco a otro.`;
+  return `${hola}, soy Félix de Félix Barbería. Te recuerdo vuestras citas ${cuando}: ${detalle}, en ${calle}. ¡Os espero! Si os surge algo y no podéis venir, avisadme, por favor.`;
 }
 
 // Las filas de la lista: las citas no canceladas del siguiente día abierto,
