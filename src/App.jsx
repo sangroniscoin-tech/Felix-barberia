@@ -3448,8 +3448,8 @@ function AdminPanel({ services, setServices, barbers, setBarbers, appointments, 
   // Las citas que ya hay dentro de un cierre. `onConfirm` sólo existe al añadir
   // (guarda el cierre); al abrirlo desde un ⚠ de Ajustes sólo se ve la lista.
   const [citasDentro, setCitasDentro] = useState(null);
-  // La lista de "Recordatorios de mañana", abierta o no.
-  const [recordatorios, setRecordatorios] = useState(false);
+  // El día (Date) cuya lista de recordatorios está abierta, o null.
+  const [recordatorios, setRecordatorios] = useState(null);
   const marcaCitas = (cierre) => citasDentroDeCierre(cierre, appointments);
   // Guarda directo si no hay citas dentro; si las hay, pregunta antes.
   function guardarCierre(cierre, guardar) {
@@ -4069,15 +4069,25 @@ function AdminPanel({ services, setServices, barbers, setBarbers, appointments, 
               {/* Sólo con los datos del panel de fiar: un "0 de 0" mientras
                   carga, o tras un fallo, diría "no tienes nada que avisar". */}
               {loaded && datosFiables && (() => {
-                const { filas } = recordatoriosDeManana(appointments, { blockedDays, festivos, vacationRanges, schedule });
-                const conTelefono = filas.filter((f) => f.numero);
-                const pendientes = conTelefono.filter((f) => !f.avisada).length;
-                return (
-                  <button onClick={() => setRecordatorios(true)} className="ghost-btn" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", marginBottom: 12, padding: 11, borderRadius: 10, fontSize: 13, cursor: "pointer" }}>
-                    <MessageCircle size={15} /> Recordatorios de mañana
-                    <span style={{ color: GOLD, fontWeight: 700 }}>{pendientes} de {conTelefono.length}</span>
-                  </button>
-                );
+                // Dos botones: el del día que se está viendo (hoy incluido, por
+                // si ayer se le olvidó) y el del próximo día que abre, siempre
+                // a la vista para que no se le pase (#187). Si son el mismo día
+                // sale uno solo.
+                const proximo = siguienteDiaAbierto({ blockedDays, festivos, vacationRanges, schedule });
+                const esProximo = proximo && dateKey(proximo) === dateKey(cursorDate);
+                const dias = [];
+                if (!esProximo && recordatoriosDelDia(appointments, cursorDate, now).length > 0) dias.push(cursorDate);
+                if (proximo) dias.push(proximo);
+                return dias.map((dia) => {
+                  const conTelefono = recordatoriosDelDia(appointments, dia, now).filter((f) => f.numero);
+                  const pendientes = conTelefono.filter((f) => !f.avisada).length;
+                  return (
+                    <button key={dateKey(dia)} onClick={() => setRecordatorios(dia)} className="ghost-btn" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", marginBottom: 12, padding: 11, borderRadius: 10, fontSize: 13, cursor: "pointer" }}>
+                      <MessageCircle size={15} /> Recordatorios {deQueDia(dia)}
+                      <span style={{ color: GOLD, fontWeight: 700 }}>{pendientes} de {conTelefono.length}</span>
+                    </button>
+                  );
+                });
               })()}
               <DateNav date={cursorDate} onPrev={() => setCursorDate(addDays(cursorDate, -1))} onNext={() => setCursorDate(addDays(cursorDate, 1))} label={fmtLong(cursorDate)} />
               {/* Se ha llegado tocando un aviso y la cita ya no está. El día se
@@ -4411,7 +4421,7 @@ function AdminPanel({ services, setServices, barbers, setBarbers, appointments, 
           acaba de destapar. Ése es el orden bueno: primero se avisa a quien se
           queda sin cita, y después se mira a quién se le ofrece el hueco. */}
       {citasDentro && <CitasDentroModal citas={citasDentro.citas} services={services} onConfirm={citasDentro.onConfirm} onClose={() => setCitasDentro(null)} />}
-      {recordatorios && <RecordatoriosModal appointments={appointments} services={services} agenda={{ blockedDays, festivos, vacationRanges, schedule }} marcar={marcarRecordadas} onClose={() => setRecordatorios(false)} />}
+      {recordatorios && <RecordatoriosModal appointments={appointments} services={services} dia={recordatorios} now={now} marcar={marcarRecordadas} onClose={() => setRecordatorios(null)} />}
       {avisarCancelada && <AvisarCanceladaModal appt={avisarCancelada} onClose={() => setAvisarCancelada(null)} />}
 
       {selectedAppt && <ApptModal appt={selectedAppt} services={services} barbers={barbers} groupSize={groupSizes[selectedAppt.groupId]} onClose={() => setSelectedAppt(null)} onCancel={() => cancelAppt(selectedAppt.id)} onToggleNoShow={() => toggleNoShow(selectedAppt.id)} />}
@@ -5708,9 +5718,9 @@ function AvisarCanceladaModal({ appt, onClose }) {
 }
 
 // ---------------------------------------------------------------------------
-// Recordatorios de mañana (#178).
+// Recordatorios de cita (#178), de cualquier día (#187).
 //
-// Félix avisa a mano, uno por uno, el día antes: nada se manda solo. Esto sólo
+// Félix avisa a mano, uno por uno: nada se manda solo. Esto sólo
 // prepara la lista y el mensaje; `wa.me` abre el chat con el texto puesto y lo
 // envía él.
 
@@ -5726,20 +5736,32 @@ function siguienteDiaAbierto(agenda, desde = new Date()) {
   return null;
 }
 
-// "viernes 12": el día como se dice en voz alta, sin el mes.
+// "viernes 12": el día como se dice en voz alta. El mes sólo si no es el de
+// hoy: con cualquier día a mano, "lunes 4" a secas podría ser de otro mes.
 function diaCorto(d) {
-  return `${DIAS[d.getDay()].toLowerCase()} ${d.getDate()}`;
+  const corto = `${DIAS[d.getDay()].toLowerCase()} ${d.getDate()}`;
+  return d.getMonth() === new Date().getMonth() ? corto : `${corto} de ${MESES[d.getMonth()]}`;
+}
+
+// "de hoy, martes 22", "de mañana, miércoles 23" o "del jueves 24". Lo usan el
+// botón, la lista y el mensaje, para que no puedan nombrar días distintos.
+function deQueDia(d) {
+  const k = dateKey(d);
+  const hoy = new Date();
+  if (k === dateKey(hoy)) return `de hoy, ${diaCorto(d)}`;
+  if (k === dateKey(addDays(hoy, 1))) return `de mañana, ${diaCorto(d)}`;
+  return `del ${diaCorto(d)}`;
 }
 
 // El recordatorio de una reserva (una cita, o varias si vinieron juntos). Una
 // función pura, al estilo de `mensajeCierre`. Sin nombre se saluda sin nombre:
 // los datos de una cita vieja se purgan, y "Hola Datos borrados" es peor que
 // "Hola". La calle sale de SHOP_ADDRESS, sin repetirla aquí.
-function mensajeRecordatorio(citas, services, dia, esManana) {
+function mensajeRecordatorio(citas, services, dia) {
   const calle = SHOP_ADDRESS.split(",")[0];
   const nombre = String(citas[0].name || "").trim();
   const hola = nombre ? `Hola ${nombre}` : "Hola";
-  const cuando = esManana ? `de mañana, ${diaCorto(dia)}` : `del ${diaCorto(dia)}`;
+  const cuando = deQueDia(dia);
   const servicio = (a) => String(services.find((x) => x.id === a.service)?.name || a.service || "").toLowerCase();
   if (citas.length === 1) {
     const a = citas[0];
@@ -5751,17 +5773,14 @@ function mensajeRecordatorio(citas, services, dia, esManana) {
   return `${hola}, soy Félix de Félix Barbería. Te recuerdo vuestras citas ${cuando}: ${detalle}, en ${calle}. ¡Os espero! Si os surge algo y no podéis venir, avisadme, por favor.`;
 }
 
-// Las filas de la lista: las citas no canceladas del siguiente día abierto,
-// por hora, con las de una misma reserva de grupo juntas en UNA fila (un solo
+// Las filas de la lista: las citas no canceladas de ese día cuya hora aún no
+// ha pasado (a nadie se le recuerda una cita de esta mañana), por hora, con las de una misma reserva de grupo juntas en UNA fila (un solo
 // mensaje, y la marca va a todas). Una fila sin teléfono no tiene número y no
 // cuenta como pendiente: no hay manera de avisarla desde aquí.
-function recordatoriosDeManana(appointments, agenda) {
-  const dia = siguienteDiaAbierto(agenda);
-  if (!dia) return { dia: null, esManana: false, filas: [] };
+function recordatoriosDelDia(appointments, dia, now) {
   const k = dateKey(dia);
-  const esManana = k === dateKey(addDays(new Date(), 1));
   const delDia = appointments
-    .filter((a) => a.dateKey === k && !a.cancelada && !a.cancelledAt)
+    .filter((a) => a.dateKey === k && !a.cancelada && !a.cancelledAt && new Date(`${a.dateKey}T${a.time}`).getTime() > now)
     .sort((a, b) => a.time.localeCompare(b.time));
   const porGrupo = new Map();
   const filas = [];
@@ -5780,11 +5799,11 @@ function recordatoriosDeManana(appointments, agenda) {
     // después, la fila vuelve a salir pendiente.
     f.avisada = f.citas.every((a) => a.remindedAt);
   }
-  return { dia, esManana, filas };
+  return filas;
 }
 
-function RecordatoriosModal({ appointments, services, agenda, marcar, onClose }) {
-  const { dia, esManana, filas } = recordatoriosDeManana(appointments, agenda);
+function RecordatoriosModal({ appointments, services, dia, now, marcar, onClose }) {
+  const filas = recordatoriosDelDia(appointments, dia, now);
   const [error, setError] = useState(null);
 
   // Se marca al pulsar, no al enviar: Félix puede cerrar el chat sin mandar
@@ -5799,50 +5818,44 @@ function RecordatoriosModal({ appointments, services, agenda, marcar, onClose })
   }
 
   return (
-    <ModalShell title="Recordatorios de mañana" onClose={onClose}>
-      {!dia ? (
-        <div style={{ fontSize: 13, color: BONE, lineHeight: 1.5 }}>No hay ningún día abierto en los próximos 30 días.</div>
+    <ModalShell title="Recordatorios de cita" onClose={onClose}>
+      <div style={{ fontSize: 13, color: BONE, lineHeight: 1.5 }}>
+        Citas {deQueDia(dia)}. Se abre su WhatsApp con el mensaje escrito. No se manda solo: lo puedes cambiar antes de enviarlo.
+      </div>
+      {error && (
+        <div style={{ marginTop: 10, padding: 8, borderRadius: 8, background: "rgba(224,160,160,0.12)", color: "#e0a0a0", fontSize: 12 }}>{error}</div>
+      )}
+      {filas.length === 0 ? (
+        <div style={{ marginTop: 14, textAlign: "center", fontSize: 13, color: SMOKE }}>No tienes citas que recordar el {diaCorto(dia)}</div>
       ) : (
-        <>
-          <div style={{ fontSize: 13, color: BONE, lineHeight: 1.5 }}>
-            Citas {esManana ? "de mañana" : "del"} {diaCorto(dia)}. Se abre su WhatsApp con el mensaje escrito. No se manda solo: lo puedes cambiar antes de enviarlo.
-          </div>
-          {error && (
-            <div style={{ marginTop: 10, padding: 8, borderRadius: 8, background: "rgba(224,160,160,0.12)", color: "#e0a0a0", fontSize: 12 }}>{error}</div>
-          )}
-          {filas.length === 0 ? (
-            <div style={{ marginTop: 14, textAlign: "center", fontSize: 13, color: SMOKE }}>No tienes citas el {diaCorto(dia)}</div>
-          ) : (
-            <div style={{ marginTop: 10 }}>
-              {filas.map((f) => (
-                <div key={f.key} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
-                  <div style={{ flex: 1, fontSize: 12.5, lineHeight: 1.4 }}>
-                    {f.citas.map((a) => (
-                      <div key={a.id}>
-                        <span style={{ fontWeight: 600 }}>{a.time}</span> · <span style={{ fontStyle: a.name ? undefined : "italic" }}>{shownName(a)}</span>
-                        <span style={{ color: SMOKE }}> · {services.find((x) => x.id === a.service)?.name || a.service}</span>
-                      </div>
-                    ))}
-                    {!f.numero && <div style={{ color: SMOKE, fontStyle: "italic" }}>Sin teléfono</div>}
-                    {f.numero && f.avisada && <div style={{ color: GOLD, fontWeight: 600 }}>✓ Avisado</div>}
+        <div style={{ marginTop: 10 }}>
+          {filas.map((f) => (
+            <div key={f.key} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+              <div style={{ flex: 1, fontSize: 12.5, lineHeight: 1.4 }}>
+                {f.citas.map((a) => (
+                  <div key={a.id}>
+                    <span style={{ fontWeight: 600 }}>{a.time}</span> · <span style={{ fontStyle: a.name ? undefined : "italic" }}>{shownName(a)}</span>
+                    <span style={{ color: SMOKE }}> · {services.find((x) => x.id === a.service)?.name || a.service}</span>
                   </div>
-                  {f.numero && (
-                    <a
-                      href={`https://wa.me/${f.numero}?text=${encodeURIComponent(mensajeRecordatorio(f.citas, services, dia, esManana))}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => alPulsar(f)}
-                      className="ghost-btn"
-                      style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 10px", borderRadius: 8, fontSize: 12, textDecoration: "none" }}
-                    >
-                      <MessageCircle size={14} /> WhatsApp
-                    </a>
-                  )}
-                </div>
-              ))}
+                ))}
+                {!f.numero && <div style={{ color: SMOKE, fontStyle: "italic" }}>Sin teléfono</div>}
+                {f.numero && f.avisada && <div style={{ color: GOLD, fontWeight: 600 }}>✓ Avisado</div>}
+              </div>
+              {f.numero && (
+                <a
+                  href={`https://wa.me/${f.numero}?text=${encodeURIComponent(mensajeRecordatorio(f.citas, services, dia))}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => alPulsar(f)}
+                  className="ghost-btn"
+                  style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 10px", borderRadius: 8, fontSize: 12, textDecoration: "none" }}
+                >
+                  <MessageCircle size={14} /> WhatsApp
+                </a>
+              )}
             </div>
-          )}
-        </>
+          ))}
+        </div>
       )}
       <button onClick={onClose} className="ghost-btn" style={{ width: "100%", marginTop: 14, padding: 11, borderRadius: 10, fontSize: 12.5, cursor: "pointer" }}>
         Cerrar
